@@ -25,6 +25,10 @@ pub fn read_dir(dir: &Path) -> Result<Vec<MigrationFile>, MigrateError> {
             continue;
         }
         let fname = entry.file_name().to_string_lossy().into_owned();
+        // Non-SQL files (e.g. README.md) are not migrations.
+        if !fname.ends_with(".sql") {
+            continue;
+        }
         let (version, name) =
             parse_name(&fname).ok_or_else(|| MigrateError::BadFileName(fname.clone()))?;
         if out.iter().any(|f| f.version == version) {
@@ -59,6 +63,14 @@ mod tests {
             read_dir(d.path()),
             Err(MigrateError::BadFileName(_))
         ));
+    }
+
+    #[test]
+    fn non_sql_files_are_ignored() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("README.md"), "docs").unwrap();
+        std::fs::write(d.path().join("0001_a.sql"), "SELECT 1").unwrap();
+        assert_eq!(read_dir(d.path()).unwrap().len(), 1);
     }
 
     #[test]

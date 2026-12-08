@@ -13,6 +13,10 @@ struct AppliedRow {
 }
 
 /// Applies pending migrations; returns how many were applied.
+///
+/// ClickHouse DDL and the tracking insert are not atomic: a crash after the
+/// statements but before the tracking row re-runs the file on the next call.
+/// Migrations must therefore be idempotent (`IF NOT EXISTS` / `IF EXISTS`).
 pub async fn migrate(client: &Client, database: &str, dir: &Path) -> Result<usize, MigrateError> {
     if database.is_empty()
         || !database
@@ -56,7 +60,8 @@ pub async fn migrate(client: &Client, database: &str, dir: &Path) -> Result<usiz
     let scoped = client.clone().with_database(database);
     for file in &pending {
         for stmt in split_statements(&file.sql) {
-            scoped.query(&stmt).execute().await?;
+            // The crate treats `?` as a bind placeholder; `??` is a literal `?`.
+            scoped.query(&stmt.replace('?', "??")).execute().await?;
         }
         // Record only after every statement succeeded.
         client
