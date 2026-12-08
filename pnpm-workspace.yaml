@@ -12,4 +12,7 @@ catalog:
   vitest: 5.1.2
 
 allowBuilds:
+  "@prisma/client": false
+  better-sqlite3: false
+  esbuild: false
   lefthook: true

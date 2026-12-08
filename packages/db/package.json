@@ -1,0 +1,38 @@
+{
+  "name": "@openfactory/db",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "drizzle"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node dist/migrate.js",
+    "auth:generate": "better-auth generate --config scripts/auth-config.ts --output src/schema/auth.ts -y",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
+  },
+  "devDependencies": {
+    "@better-auth/cli": "^1.4.21",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "better-auth": "1.7.30",
+    "drizzle-kit": "0.31.11",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "pg": "^8.23.1"
+  }
+}
