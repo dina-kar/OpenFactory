@@ -2,5 +2,12 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["dist", "node_modules", "target", "packages/db/drizzle", ".superpowers"]
+  "ignorePatterns": [
+    "dist",
+    "node_modules",
+    "target",
+    "packages/db/drizzle",
+    ".superpowers",
+    ".claude"
+  ]
 }

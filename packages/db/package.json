@@ -29,7 +29,7 @@
     "@types/pg": "^8.23.1",
     "better-auth": "1.7.30",
     "drizzle-kit": "0.31.11",
-    "vitest": "^5.1.2"
+    "vitest": "catalog:"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
