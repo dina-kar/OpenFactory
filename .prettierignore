@@ -4,3 +4,4 @@ packages/db/drizzle
 pnpm-lock.yaml
 target
 .superpowers
+.claude
