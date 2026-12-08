@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ts:
+    name: ts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: openfactory
+          POSTGRES_PASSWORD: openfactory
+          POSTGRES_DB: openfactory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U openfactory"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://openfactory:openfactory@localhost:5432/openfactory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm -r build
+      - run: pnpm test
+
+  rust:
+    name: rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:26.5
+        env:
+          CLICKHOUSE_USER: openfactory
+          CLICKHOUSE_PASSWORD: openfactory
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+        ports:
+          - 8123:8123
+          - 9000:9000
+        options: >-
+          --health-cmd "wget -qO- http://localhost:8123/ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CLICKHOUSE_URL: http://localhost:8123
+      CLICKHOUSE_USER: openfactory
+      CLICKHOUSE_PASSWORD: openfactory
+      CLICKHOUSE_DATABASE: openfactory
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-deny
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo nextest run
+      - name: Check dependency licenses
+        run: cargo deny check licenses
+
+  e2e:
+    name: e2e
+    needs: [ts, rust]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          if grep -q '^BETTER_AUTH_SECRET=' .env; then
+            sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$secret|" .env
+          else
+            echo "BETTER_AUTH_SECRET=$secret" >> .env
+          fi
+      - name: Start stack
+        run: docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d --build --wait
+      - name: Health check
+        run: curl -fsS localhost:8080/healthz
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @openfactory/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @openfactory/e2e test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+      - name: Compose logs
+        if: failure()
+        run: docker compose --env-file .env -f deploy/compose/docker-compose.yml logs
+      - name: Stop stack
+        if: always()
+        run: docker compose --env-file .env -f deploy/compose/docker-compose.yml down -v
