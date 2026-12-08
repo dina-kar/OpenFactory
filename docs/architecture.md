@@ -43,12 +43,12 @@ S3-compatible object storage (RustFS), OpenTelemetry.
 
 The owner chose the split (2026-12-08). Each language is used where it fits:
 
-| Plane | Language | Why |
-|---|---|---|
-| **Data plane**: intake of traces, logs, metrics, errors and analytics events; ClickHouse writes; Iceberg tiering; telemetry queries | **Rust** | High volume, low memory, predictable latency. Laminar's ingest (Apache-2.0, Rust) is a starting point. |
-| **Product plane**: API, issues, chat, workflows, agent orchestration, plugins, MCP | **TypeScript** (Node, Effect) | T3 Code's agent drivers (Claude Agent SDK, Codex app-server, ACP) are TypeScript; Cordis plugins are TypeScript; feature velocity; shared types with the UI. |
-| **Frontend and desktop** | **TypeScript** (React) | One codebase for web and desktop. |
-| **AI gateway** | **Go** (Bifrost, run as-is) | Apache-2.0, maintained upstream; we configure it, we don't fork it. |
+| Plane                                                                                                                               | Language                      | Why                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Data plane**: intake of traces, logs, metrics, errors and analytics events; ClickHouse writes; Iceberg tiering; telemetry queries | **Rust**                      | High volume, low memory, predictable latency. Laminar's ingest (Apache-2.0, Rust) is a starting point.                                                       |
+| **Product plane**: API, issues, chat, workflows, agent orchestration, plugins, MCP                                                  | **TypeScript** (Node, Effect) | T3 Code's agent drivers (Claude Agent SDK, Codex app-server, ACP) are TypeScript; Cordis plugins are TypeScript; feature velocity; shared types with the UI. |
+| **Frontend and desktop**                                                                                                            | **TypeScript** (React)        | One codebase for web and desktop.                                                                                                                            |
+| **AI gateway**                                                                                                                      | **Go** (Bifrost, run as-is)   | Apache-2.0, maintained upstream; we configure it, we don't fork it.                                                                                          |
 
 Approaches considered and rejected:
 
@@ -87,30 +87,30 @@ Approaches considered and rejected:
 
 Deployment target: one machine with Docker Compose (section 12).
 
-| Service | Language | Role |
-|---|---|---|
-| `web` | TS: React, Vite, TanStack Router, Tailwind, shadcn/ui | The single-page app. Talks only to `core` (and to `query` through `core`). |
-| `desktop` | TS: Electron | Wraps `web`, hosts local plugins and a bundled `agent-host`. Later phase. |
-| `core` | TS: Node, Effect | Product API: workspaces, users, issues, chat, docs, workflows, agent runs, plugin host, MCP server, auth. |
-| `agent-host` | TS: fork of T3 Code server | Runs coding agents on the user's subscriptions. Connects out to `core`, takes runs, streams events back. |
-| `gateway` | Go: Bifrost | OpenAI-compatible gateway for API-key model calls by internal agents and features. Emits OTel to `ingest`. |
-| `ingest` | Rust: axum, tonic | Receives OTLP, Sentry envelopes, analytics events. Authenticates by project key, validates, publishes to NATS. Stateless. |
-| `writer` | Rust | Consumes NATS, enriches (GenAI span parsing, error fingerprinting, PII redaction), batch-inserts into ClickHouse. |
-| `query` | Rust: axum | Read API over ClickHouse and Iceberg: query builder JSON, guarded SQL, trace/error/analytics endpoints. |
-| `lake` | Rust | Iceberg tiering and compaction jobs. Later phase. |
+| Service      | Language                                              | Role                                                                                                                      |
+| ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `web`        | TS: React, Vite, TanStack Router, Tailwind, shadcn/ui | The single-page app. Talks only to `core` (and to `query` through `core`).                                                |
+| `desktop`    | TS: Electron                                          | Wraps `web`, hosts local plugins and a bundled `agent-host`. Later phase.                                                 |
+| `core`       | TS: Node, Effect                                      | Product API: workspaces, users, issues, chat, docs, workflows, agent runs, plugin host, MCP server, auth.                 |
+| `agent-host` | TS: fork of T3 Code server                            | Runs coding agents on the user's subscriptions. Connects out to `core`, takes runs, streams events back.                  |
+| `gateway`    | Go: Bifrost                                           | OpenAI-compatible gateway for API-key model calls by internal agents and features. Emits OTel to `ingest`.                |
+| `ingest`     | Rust: axum, tonic                                     | Receives OTLP, Sentry envelopes, analytics events. Authenticates by project key, validates, publishes to NATS. Stateless. |
+| `writer`     | Rust                                                  | Consumes NATS, enriches (GenAI span parsing, error fingerprinting, PII redaction), batch-inserts into ClickHouse.         |
+| `query`      | Rust: axum                                            | Read API over ClickHouse and Iceberg: query builder JSON, guarded SQL, trace/error/analytics endpoints.                   |
+| `lake`       | Rust                                                  | Iceberg tiering and compaction jobs. Later phase.                                                                         |
 
 `ingest`, `writer`, `query` and `lake` are binaries in one Cargo workspace and can ship as one image
 with a subcommand per role.
 
 ## 4. Data and storage
 
-| Store | Holds | Notes |
-|---|---|---|
-| **Postgres 17** | All product data: workspaces, members, issues, comments, chat, docs, agents, runs, workflow state, plugin registry, API keys, encrypted secrets. Job queue (lease-based polling, as It's a Plan does). | Single source of truth for the product. Schema and migrations with Drizzle. |
-| **ClickHouse** | Telemetry and high-volume events: spans, logs, metrics, errors, analytics events, agent run events, gateway request logs. | Schema follows the OpenTelemetry Collector ClickHouse exporter tables (Apache-2.0), extended with Laminar's GenAI columns, so standard collectors (OTel contrib, Rotel) can also write straight in. |
-| **RustFS** (S3 API) | Attachments, agent artifacts and logs, source maps, debug files, exports, Iceberg data files. | Any S3-compatible store works; RustFS is the default in Compose. |
-| **Apache Iceberg** (catalog: Lakekeeper) | Cold telemetry and analytics, older than the ClickHouse TTL. Open format, queryable by ClickHouse, DuckDB, Spark, Trino. | Phase 6. ClickHouse can write Iceberg format v2; if that proves unreliable, `lake` writes with `iceberg-rust`. |
-| **NATS JetStream** | Ingest buffer between `ingest` and `writer`; realtime fan-out (chat, issue updates, run events) between `core` replicas. | One small binary, Apache-2.0. |
+| Store                                    | Holds                                                                                                                                                                                                  | Notes                                                                                                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Postgres 17**                          | All product data: workspaces, members, issues, comments, chat, docs, agents, runs, workflow state, plugin registry, API keys, encrypted secrets. Job queue (lease-based polling, as It's a Plan does). | Single source of truth for the product. Schema and migrations with Drizzle.                                                                                                                         |
+| **ClickHouse**                           | Telemetry and high-volume events: spans, logs, metrics, errors, analytics events, agent run events, gateway request logs.                                                                              | Schema follows the OpenTelemetry Collector ClickHouse exporter tables (Apache-2.0), extended with Laminar's GenAI columns, so standard collectors (OTel contrib, Rotel) can also write straight in. |
+| **RustFS** (S3 API)                      | Attachments, agent artifacts and logs, source maps, debug files, exports, Iceberg data files.                                                                                                          | Any S3-compatible store works; RustFS is the default in Compose.                                                                                                                                    |
+| **Apache Iceberg** (catalog: Lakekeeper) | Cold telemetry and analytics, older than the ClickHouse TTL. Open format, queryable by ClickHouse, DuckDB, Spark, Trino.                                                                               | Phase 6. ClickHouse can write Iceberg format v2; if that proves unreliable, `lake` writes with `iceberg-rust`.                                                                                      |
+| **NATS JetStream**                       | Ingest buffer between `ingest` and `writer`; realtime fan-out (chat, issue updates, run events) between `core` replicas.                                                                               | One small binary, Apache-2.0.                                                                                                                                                                       |
 
 ### 4.1 Analytical engine: ClickHouse vs the alternatives
 
@@ -118,16 +118,16 @@ The analytical store has to handle high-rate inserts from many writers, wide spa
 ad-hoc filters on attributes, time-bucketed aggregations, a TTL-based hot tier, and many people
 querying at once. It also has to have mature OpenTelemetry tooling.
 
-| Engine | License | Language | Strengths for us | Weaknesses for us | Verdict |
-|---|---|---|---|---|---|
-| **ClickHouse** | Apache-2.0 | C++ | Most-used engine for logs, traces and product analytics (SigNoz, Laminar, PostHog and OpenPanel all use it). OTel contrib and Rotel exporters write straight into it. Handles high-rate inserts and many concurrent queries. Reads and writes Iceberg. | Ops cost when clustered (Keeper, shards). Updates and deletes are awkward, which matters little for telemetry. | **Hot store. Chosen.** |
-| **DuckDB** (+ DuckLake) | MIT | C++ | Embedded, zero-ops, very fast for one user. Reads Iceberg, Delta and Parquet on S3. DuckLake 1.x keeps lake metadata in Postgres. | One process owns writes; server mode (Quack) is still maturing in 2026. Small frequent writes create many small files. Not built for many concurrent writers and readers at once. | **Secondary engine:** queries over the Iceberg cold tier, exports, notebooks, and a possible single-user desktop mode. Not the hot store. |
-| **GreptimeDB** | Apache-2.0 | Rust (DataFusion, Arrow, Parquet) | OTel-native for metrics, logs and traces; data lives on object storage; PromQL and SQL. Fits a Rust-first, open-format stance. | Smaller ecosystem; weaker for product analytics (funnels, retention) and wide GenAI spans; fewer tools write to it. | **Watch.** Revisit for metrics if ClickHouse metrics prove costly. |
-| **Apache Doris** | Apache-2.0 | C++/Java | Inverted indexes for log search; markets itself for observability; MySQL protocol. | Java front-ends add ops weight; smaller OTel ecosystem than ClickHouse. | Rejected: no clear gain over ClickHouse. |
-| **StarRocks** | Apache-2.0 | C++/Java | Strong joins and lakehouse queries over Iceberg. | Built for warehousing more than high-rate telemetry inserts. | Rejected for the hot store. Possible later for heavy Iceberg BI. |
-| **Databend** | Apache-2.0 (verify edition) | Rust | Object-storage native. | Small ecosystem for observability. | Rejected. |
-| **Postgres + TimescaleDB** | Apache-2.0 core; some features under the Timescale License | C | One database for everything. | Column store and compression features aren't all OSI-licensed; falls behind at telemetry scale. | Rejected (anti-goal: non-OSI parts). |
-| **Custom engine on DataFusion + Iceberg** | Apache-2.0 | Rust | Full control; all data in open format. | Building a database is a product of its own. | Rejected for now. |
+| Engine                                    | License                                                    | Language                          | Strengths for us                                                                                                                                                                                                                                       | Weaknesses for us                                                                                                                                                                 | Verdict                                                                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **ClickHouse**                            | Apache-2.0                                                 | C++                               | Most-used engine for logs, traces and product analytics (SigNoz, Laminar, PostHog and OpenPanel all use it). OTel contrib and Rotel exporters write straight into it. Handles high-rate inserts and many concurrent queries. Reads and writes Iceberg. | Ops cost when clustered (Keeper, shards). Updates and deletes are awkward, which matters little for telemetry.                                                                    | **Hot store. Chosen.**                                                                                                                    |
+| **DuckDB** (+ DuckLake)                   | MIT                                                        | C++                               | Embedded, zero-ops, very fast for one user. Reads Iceberg, Delta and Parquet on S3. DuckLake 1.x keeps lake metadata in Postgres.                                                                                                                      | One process owns writes; server mode (Quack) is still maturing in 2026. Small frequent writes create many small files. Not built for many concurrent writers and readers at once. | **Secondary engine:** queries over the Iceberg cold tier, exports, notebooks, and a possible single-user desktop mode. Not the hot store. |
+| **GreptimeDB**                            | Apache-2.0                                                 | Rust (DataFusion, Arrow, Parquet) | OTel-native for metrics, logs and traces; data lives on object storage; PromQL and SQL. Fits a Rust-first, open-format stance.                                                                                                                         | Smaller ecosystem; weaker for product analytics (funnels, retention) and wide GenAI spans; fewer tools write to it.                                                               | **Watch.** Revisit for metrics if ClickHouse metrics prove costly.                                                                        |
+| **Apache Doris**                          | Apache-2.0                                                 | C++/Java                          | Inverted indexes for log search; markets itself for observability; MySQL protocol.                                                                                                                                                                     | Java front-ends add ops weight; smaller OTel ecosystem than ClickHouse.                                                                                                           | Rejected: no clear gain over ClickHouse.                                                                                                  |
+| **StarRocks**                             | Apache-2.0                                                 | C++/Java                          | Strong joins and lakehouse queries over Iceberg.                                                                                                                                                                                                       | Built for warehousing more than high-rate telemetry inserts.                                                                                                                      | Rejected for the hot store. Possible later for heavy Iceberg BI.                                                                          |
+| **Databend**                              | Apache-2.0 (verify edition)                                | Rust                              | Object-storage native.                                                                                                                                                                                                                                 | Small ecosystem for observability.                                                                                                                                                | Rejected.                                                                                                                                 |
+| **Postgres + TimescaleDB**                | Apache-2.0 core; some features under the Timescale License | C                                 | One database for everything.                                                                                                                                                                                                                           | Column store and compression features aren't all OSI-licensed; falls behind at telemetry scale.                                                                                   | Rejected (anti-goal: non-OSI parts).                                                                                                      |
+| **Custom engine on DataFusion + Iceberg** | Apache-2.0                                                 | Rust                              | Full control; all data in open format.                                                                                                                                                                                                                 | Building a database is a product of its own.                                                                                                                                      | Rejected for now.                                                                                                                         |
 
 The decision: **ClickHouse is the hot store, Iceberg on RustFS is the cold, open-format tier, and
 DuckDB is the embedded engine for lake queries and local use.** Because the schema follows the
@@ -174,10 +174,10 @@ Rules:
 
 ### Two kinds of agent run
 
-| Kind | Who pays | Runs where | How |
-|---|---|---|---|
-| **Subscription agents** (Claude Code, Codex, Cursor, OpenCode, any ACP agent) | The user's own subscription | `agent-host` on the user's machine, or in a sandbox the user owns and logged into themselves | Forked T3 Code adapters drive the CLI or SDK. |
-| **API agents** (triage, summaries, reviewers, workflow steps) | Workspace API keys | Inside `core` | Model calls go through `gateway` (Bifrost) with per-workspace virtual keys and budgets. |
+| Kind                                                                          | Who pays                    | Runs where                                                                                   | How                                                                                     |
+| ----------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Subscription agents** (Claude Code, Codex, Cursor, OpenCode, any ACP agent) | The user's own subscription | `agent-host` on the user's machine, or in a sandbox the user owns and logged into themselves | Forked T3 Code adapters drive the CLI or SDK.                                           |
+| **API agents** (triage, summaries, reviewers, workflow steps)                 | Workspace API keys          | Inside `core`                                                                                | Model calls go through `gateway` (Bifrost) with per-workspace virtual keys and budgets. |
 
 ### `agent-host`
 
@@ -271,27 +271,27 @@ in Postgres; the event stream goes to ClickHouse; artifacts and logs go to RustF
 OpenFactory is Apache-2.0. We may copy (vendor) code only from projects under permissive licenses.
 Code from copyleft or source-available projects is used as a reference only, and nothing is copied.
 
-| Source | License | Use | What we take |
-|---|---|---|---|
-| T3 Code | MIT (trademark excluded) | **Vendor / fork** | Server as `agent-host`; `contracts`, `provider-*`, `effect-acp`, `effect-codex-app-server`, `source-control-*`, git/worktree/checkpoint services, web client patterns. Remove T3 names and logos. |
-| Laminar (lmnr) | Apache-2.0 | **Vendor** | OTLP receivers, span processing and GenAI parsing, ClickHouse span schema ideas, guarded-SQL query engine, `pii-redactor`, MCP-over-traces. Keep NOTICE and attribution. |
-| SigNoz | MIT outside `ee/` and `cmd/enterprise/` | **Port ideas** | Query builder model, filter grammar (ANTLR), dashboard concepts. **Never** anything under `ee/`. |
-| It's a Plan | AGPL-3.0 (runner Apache-2.0) | **Reference only** | Product ideas and data-model shape. The runner (`packages/runner`, Apache-2.0) may be vendored. |
-| Bifrost | Apache-2.0 core | **Run as-is** | AI gateway container. Use only open-source features. |
-| GlitchTip | MIT | **Port** (Python → Rust) | Sentry protocol handling, event grouping, issue model. |
-| OpenPanel | AGPL-3.0 | **Reference only** | Feature checklist for analytics. |
-| PostHog capture (Rust) | MIT outside `ee/` (verify before use) | **Reference** | Capture service design. |
-| Sentry Relay | FSL (source-available) | **Do not use** | — |
-| Rotel | Apache-2.0 | **Optional dependency** | Rust OTel collector or agent for users; ClickHouse exporter reference. |
-| Cordis | MIT | **Dependency** | Plugin framework. |
-| DBOS Transact | MIT | **Dependency** | Durable workflows on Postgres. |
-| better-auth | MIT | **Dependency** | Authentication. |
-| Lakekeeper | Apache-2.0 | **Run as-is** | Iceberg REST catalog. |
-| iceberg-rust | Apache-2.0 | **Dependency** | Iceberg writes from `lake` if needed. |
-| RustFS | Apache-2.0 | **Run as-is** | Object storage. |
-| NATS | Apache-2.0 | **Run as-is** | Bus. |
-| Zulip / Rocket.Chat | Apache-2.0 / MIT outside `ee/` | **Reference** | Chat data model and features. |
-| Plane, Huly, OpenProject | AGPL / EPL-2.0 / GPL | **Reference only** | Tracker features. |
+| Source                   | License                                 | Use                      | What we take                                                                                                                                                                                      |
+| ------------------------ | --------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T3 Code                  | MIT (trademark excluded)                | **Vendor / fork**        | Server as `agent-host`; `contracts`, `provider-*`, `effect-acp`, `effect-codex-app-server`, `source-control-*`, git/worktree/checkpoint services, web client patterns. Remove T3 names and logos. |
+| Laminar (lmnr)           | Apache-2.0                              | **Vendor**               | OTLP receivers, span processing and GenAI parsing, ClickHouse span schema ideas, guarded-SQL query engine, `pii-redactor`, MCP-over-traces. Keep NOTICE and attribution.                          |
+| SigNoz                   | MIT outside `ee/` and `cmd/enterprise/` | **Port ideas**           | Query builder model, filter grammar (ANTLR), dashboard concepts. **Never** anything under `ee/`.                                                                                                  |
+| It's a Plan              | AGPL-3.0 (runner Apache-2.0)            | **Reference only**       | Product ideas and data-model shape. The runner (`packages/runner`, Apache-2.0) may be vendored.                                                                                                   |
+| Bifrost                  | Apache-2.0 core                         | **Run as-is**            | AI gateway container. Use only open-source features.                                                                                                                                              |
+| GlitchTip                | MIT                                     | **Port** (Python → Rust) | Sentry protocol handling, event grouping, issue model.                                                                                                                                            |
+| OpenPanel                | AGPL-3.0                                | **Reference only**       | Feature checklist for analytics.                                                                                                                                                                  |
+| PostHog capture (Rust)   | MIT outside `ee/` (verify before use)   | **Reference**            | Capture service design.                                                                                                                                                                           |
+| Sentry Relay             | FSL (source-available)                  | **Do not use**           | —                                                                                                                                                                                                 |
+| Rotel                    | Apache-2.0                              | **Optional dependency**  | Rust OTel collector or agent for users; ClickHouse exporter reference.                                                                                                                            |
+| Cordis                   | MIT                                     | **Dependency**           | Plugin framework.                                                                                                                                                                                 |
+| DBOS Transact            | MIT                                     | **Dependency**           | Durable workflows on Postgres.                                                                                                                                                                    |
+| better-auth              | MIT                                     | **Dependency**           | Authentication.                                                                                                                                                                                   |
+| Lakekeeper               | Apache-2.0                              | **Run as-is**            | Iceberg REST catalog.                                                                                                                                                                             |
+| iceberg-rust             | Apache-2.0                              | **Dependency**           | Iceberg writes from `lake` if needed.                                                                                                                                                             |
+| RustFS                   | Apache-2.0                              | **Run as-is**            | Object storage.                                                                                                                                                                                   |
+| NATS                     | Apache-2.0                              | **Run as-is**            | Bus.                                                                                                                                                                                              |
+| Zulip / Rocket.Chat      | Apache-2.0 / MIT outside `ee/`          | **Reference**            | Chat data model and features.                                                                                                                                                                     |
+| Plane, Huly, OpenProject | AGPL / EPL-2.0 / GPL                    | **Reference only**       | Tracker features.                                                                                                                                                                                 |
 
 Rules:
 
@@ -336,16 +336,16 @@ send OTel to its own `ingest`, so the factory observes itself.
 
 ## 11. Phases
 
-| Phase | Delivers | Done when |
-|---|---|---|
-| **0. Foundations** | Monorepo, Compose stack, CI, `core` skeleton with auth and workspaces, `web` shell, ClickHouse migration runner. | `docker compose up` gives a login page; CI is green. |
-| **1. Tracker** | Projects, issues, statuses, fields, boards, comments, activity, REST/RPC/MCP. | A team can run a project in OpenFactory instead of Jira or Linear. |
-| **2. Agents** | `agent-host` fork connected to `core`; assign an issue to Claude Code or Codex; worktree → PR; Bifrost for API agents. | An assigned issue ends with a PR linked to it, using the assignee's own subscription. |
-| **3. Observability** | `ingest`/`writer`/`query` for OTLP; run traces in the issue view; gateway cost and latency views. | Every agent run and model call has a browsable trace with tokens and cost. |
-| **4. Workflows** | DBOS flows: agent → reviewer agent → human approval → merge; schedules and triggers. | A flow passes one issue through three steps without a person driving it. |
-| **5. Chat** | Channels, threads, DMs, mentions of people and agents, issue unfurls, realtime over NATS. | A team uses it daily instead of Slack for project talk. |
-| **6. Errors + lake** | Sentry-compatible ingest, grouping, error issues linked to tracker issues ("fix with agent"); Iceberg cold tier. | A Sentry SDK pointed at OpenFactory shows grouped errors; data older than the TTL can be queried from Iceberg. |
-| **7. Analytics + plugins + desktop** | Event ingest and SDK, funnels, retention, dashboards; plugin SDK and isolation; Electron app. | A third-party plugin installs without touching `core` code. |
+| Phase                                | Delivers                                                                                                               | Done when                                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **0. Foundations**                   | Monorepo, Compose stack, CI, `core` skeleton with auth and workspaces, `web` shell, ClickHouse migration runner.       | `docker compose up` gives a login page; CI is green.                                                           |
+| **1. Tracker**                       | Projects, issues, statuses, fields, boards, comments, activity, REST/RPC/MCP.                                          | A team can run a project in OpenFactory instead of Jira or Linear.                                             |
+| **2. Agents**                        | `agent-host` fork connected to `core`; assign an issue to Claude Code or Codex; worktree → PR; Bifrost for API agents. | An assigned issue ends with a PR linked to it, using the assignee's own subscription.                          |
+| **3. Observability**                 | `ingest`/`writer`/`query` for OTLP; run traces in the issue view; gateway cost and latency views.                      | Every agent run and model call has a browsable trace with tokens and cost.                                     |
+| **4. Workflows**                     | DBOS flows: agent → reviewer agent → human approval → merge; schedules and triggers.                                   | A flow passes one issue through three steps without a person driving it.                                       |
+| **5. Chat**                          | Channels, threads, DMs, mentions of people and agents, issue unfurls, realtime over NATS.                              | A team uses it daily instead of Slack for project talk.                                                        |
+| **6. Errors + lake**                 | Sentry-compatible ingest, grouping, error issues linked to tracker issues ("fix with agent"); Iceberg cold tier.       | A Sentry SDK pointed at OpenFactory shows grouped errors; data older than the TTL can be queried from Iceberg. |
+| **7. Analytics + plugins + desktop** | Event ingest and SDK, funnels, retention, dashboards; plugin SDK and isolation; Electron app.                          | A third-party plugin installs without touching `core` code.                                                    |
 
 ## 12. Owner decisions (2026-12-08)
 
