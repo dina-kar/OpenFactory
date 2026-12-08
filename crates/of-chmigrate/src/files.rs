@@ -25,8 +25,8 @@ pub fn read_dir(dir: &Path) -> Result<Vec<MigrationFile>, MigrateError> {
             continue;
         }
         let fname = entry.file_name().to_string_lossy().into_owned();
-        // Non-SQL files (e.g. README.md) are not migrations.
-        if !fname.ends_with(".sql") {
+        // The only allowed non-migration file is the directory's README.md.
+        if fname == "README.md" {
             continue;
         }
         let (version, name) =
@@ -66,11 +66,21 @@ mod tests {
     }
 
     #[test]
-    fn non_sql_files_are_ignored() {
+    fn readme_is_allowed() {
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join("README.md"), "docs").unwrap();
         std::fs::write(d.path().join("0001_a.sql"), "SELECT 1").unwrap();
         assert_eq!(read_dir(d.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn typo_extension_is_rejected() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("0002_foo.sql.txt"), "SELECT 1").unwrap();
+        assert!(matches!(
+            read_dir(d.path()),
+            Err(MigrateError::BadFileName(_))
+        ));
     }
 
     #[test]
