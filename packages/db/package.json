@@ -20,6 +20,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node dist/migrate.js",
     "auth:generate": "better-auth generate --config scripts/auth-config.ts --output src/schema/auth.ts -y",
+    "auth:check": "node scripts/check-auth-schema.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
   },
