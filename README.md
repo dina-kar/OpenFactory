@@ -13,4 +13,4 @@ pnpm install
 pnpm lint && pnpm typecheck && pnpm test
 ```
 
-Dev services: Postgres `5432`, ClickHouse HTTP `8123`, NATS `4222`, RustFS `9000`.
+Dev services: Postgres `5432`, ClickHouse HTTP `8123`, NATS `4222`, RustFS `9000`. If a port is taken, override it with `OF_PG_PORT`, `OF_CH_PORT`, `OF_NATS_PORT` or `OF_S3_PORT` (see `.env.example`).

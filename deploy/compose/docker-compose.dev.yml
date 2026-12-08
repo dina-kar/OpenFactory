@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: openfactory
       POSTGRES_DB: openfactory
     ports:
-      - "5432:5432"
+      - "${OF_PG_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -18,14 +18,14 @@ services:
       retries: 20
 
   clickhouse:
-    image: clickhouse/clickhouse-server:25.8
+    image: clickhouse/clickhouse-server:26.5
     environment:
       CLICKHOUSE_USER: openfactory
       CLICKHOUSE_PASSWORD: openfactory
       CLICKHOUSE_DB: openfactory
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
     ports:
-      - "8123:8123"
+      - "${OF_CH_PORT:-8123}:8123"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
     ulimits:
@@ -39,10 +39,10 @@ services:
       retries: 20
 
   nats:
-    image: nats:2.11-alpine
+    image: nats:2-alpine
     command: ["-js", "-m", "8222"]
     ports:
-      - "4222:4222"
+      - "${OF_NATS_PORT:-4222}:4222"
     volumes:
       - nats-data:/data
     healthcheck:
@@ -56,8 +56,9 @@ services:
     environment:
       RUSTFS_ACCESS_KEY: openfactory
       RUSTFS_SECRET_KEY: openfactory
+      RUSTFS_VOLUMES: /data
     ports:
-      - "9000:9000"
+      - "${OF_S3_PORT:-9000}:9000"
     volumes:
       - rustfs-data:/data
     healthcheck:
