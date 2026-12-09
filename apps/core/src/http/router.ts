@@ -1,6 +1,7 @@
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Auth } from "../auth.js";
+import { rpcRoute } from "../rpc/server.js";
 import { healthRoute } from "./health.js";
 import { staticRoute } from "./static.js";
 
@@ -29,7 +30,13 @@ const apiNotFoundRoutes = Layer.mergeAll(
 );
 
 /** Every route `core` serves on its single port. */
-export const routes = Layer.mergeAll(authRoute, healthRoute, apiNotFoundRoutes, staticRoute);
+export const routes = Layer.mergeAll(
+  authRoute,
+  healthRoute,
+  rpcRoute,
+  apiNotFoundRoutes,
+  staticRoute,
+);
 
 /** Serves `routes` on the provided `HttpServer`. */
 export const appLayer = HttpRouter.serve(routes, { disableListenLog: true });

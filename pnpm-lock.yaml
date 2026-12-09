@@ -50,6 +50,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@openfactory/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@openfactory/db':
         specifier: workspace:*
         version: link:../../packages/db

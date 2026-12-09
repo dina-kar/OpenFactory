@@ -6,6 +6,7 @@ import { Auth } from "./auth.js";
 import { Config } from "./config.js";
 import { DbLive } from "./db.js";
 import { appLayer } from "./http/router.js";
+import { WorkspaceService } from "./workspace/WorkspaceService.js";
 
 const HttpServerLive = Layer.unwrap(
   Effect.gen(function* () {
@@ -16,6 +17,7 @@ const HttpServerLive = Layer.unwrap(
 
 const MainLive = appLayer.pipe(
   Layer.provide(HttpServerLive),
+  Layer.provide(WorkspaceService.layer),
   Layer.provide(Auth.layer),
   Layer.provide(DbLive),
   Layer.provide(Config.layer),

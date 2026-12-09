@@ -8,8 +8,9 @@ import pg from "pg";
 import { afterAll } from "vitest";
 import { Auth } from "../src/auth.js";
 import { Config, type ConfigShape } from "../src/config.js";
-import { Db, DbLive, makePing } from "../src/db.js";
+import { Db, DbLive, makePing, type Database } from "../src/db.js";
 import { appLayer } from "../src/http/router.js";
+import { WorkspaceService } from "../src/workspace/WorkspaceService.js";
 
 const baseUrl =
   process.env.DATABASE_URL ?? "postgres://openfactory:openfactory@localhost:55432/openfactory";
@@ -95,7 +96,10 @@ export async function startCore(
     };
     const configLayer = Layer.succeed(Config, Config.of(config));
     const dbLive = dbLayer ?? DbLive.pipe(Layer.provide(configLayer));
-    const services = Auth.layer.pipe(Layer.provideMerge(dbLive), Layer.provideMerge(configLayer));
+    const services = Layer.merge(Auth.layer, WorkspaceService.layer).pipe(
+      Layer.provideMerge(dbLive),
+      Layer.provideMerge(configLayer),
+    );
 
     yield* Layer.buildWithScope(
       appLayer.pipe(Layer.provide(services), Layer.provide(Layer.succeedContext(serverCtx))),
@@ -128,4 +132,25 @@ export function post(url: string, body: unknown, headers: Record<string, string>
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
+}
+
+/** A drizzle handle on this file's migrated test database, for service-level tests. */
+export async function testDb(): Promise<{ db: Database; close(): Promise<void> }> {
+  await ensureDb();
+  const { db, pool } = createDb(testDbUrl);
+  return { db, close: () => pool.end() };
+}
+
+/** Signs a fresh user up through better-auth and returns their session cookie. */
+export async function signUp(url: string, email: string): Promise<string> {
+  const res = await post(`${url}/api/auth/sign-up/email`, {
+    email,
+    password: "correct-horse-1",
+    name: email.split("@")[0],
+  });
+  if (res.status !== 200) throw new Error(`sign-up failed: ${res.status}`);
+  return res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
 }
