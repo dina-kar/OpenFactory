@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.env
+.env.local
+target/
+.DS_Store
+playwright-report/
+test-results/
+.claude/
